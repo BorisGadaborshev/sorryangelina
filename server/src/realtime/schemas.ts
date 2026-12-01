@@ -135,6 +135,8 @@ export const eventSchemas: Record<ClientEventName, z.ZodTypeAny> = {
   }).passthrough(),
   'send-chat-message': z.object({ text: shortText }).passthrough(),
   'reveal-charades-word': z.object({}).passthrough(),
+  'mafia-pick': z.object({ target: z.string().trim().min(1).max(80) }).passthrough(),
+  'mafia-advance': z.object({}).passthrough(),
   'whiteboard-stroke': z.object({}).passthrough(),
   'clear-whiteboard': z.object({}).passthrough(),
   'set-room-background': z.object({

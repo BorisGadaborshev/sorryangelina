@@ -3,8 +3,9 @@ import { on, rejectAction } from '../on';
 import { isRoomAdmin } from '../access';
 import { logger } from '../../utils/logger';
 import { RealtimeSession } from '../session';
-import { Phase, PHASES, RoomFeatures, getRetroTemplate, isCharadesWarmup, normalizeWarmupQuestions, visibleWarmupQuestions } from '../../types';
+import { Phase, PHASES, RoomFeatures, getRetroTemplate, isCharadesWarmup, isMafiaWarmup, normalizeWarmupQuestions, visibleWarmupQuestions } from '../../types';
 import { ensureCharadesPlaying } from '../charades';
+import { ensureMafia, pauseMafia } from '../mafia';
 import { RoomService } from '../../services/RoomService';
 import {
   buildDiscussionNavigation,
@@ -64,7 +65,11 @@ export function registerPhaseHandlers(socket: Socket, session: RealtimeSession):
     }
     if (phase === 'warmup') {
       const warmupQuestions = normalizeWarmupQuestions(roomForPhase?.warmupQuestions);
-      if (!roomForPhase || (visibleWarmupQuestions(warmupQuestions).length === 0 && !isCharadesWarmup(warmupQuestions))) {
+      if (!roomForPhase || (
+        visibleWarmupQuestions(warmupQuestions).length === 0
+        && !isCharadesWarmup(warmupQuestions)
+        && !isMafiaWarmup(warmupQuestions)
+      )) {
         rejectAction(socket, 'Разминка не задана для этой комнаты');
         return;
       }
@@ -130,6 +135,9 @@ export function registerPhaseHandlers(socket: Socket, session: RealtimeSession):
       if (roomState.phase === 'warmup') {
         await emitWarmupStateToRoom(actor.roomId);
         await ensureCharadesPlaying(actor.roomId);
+        await ensureMafia(actor.roomId);
+      } else {
+        pauseMafia(actor.roomId);
       }
       await persistRoomEphemeral(actor.roomId);
     } catch (error) {

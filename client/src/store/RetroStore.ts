@@ -16,6 +16,7 @@ import {
   RetroRatingState,
   WarmupState,
   CharadesState,
+  MafiaState,
   RetroTemplateId,
   Room,
   RoomFeatures,
@@ -182,6 +183,7 @@ export class RetroStore {
   get retroRating() { return this.discussion.retroRating; }
   get warmup() { return this.discussion.warmup; }
   get charades() { return this.discussion.charades; }
+  get mafia() { return this.discussion.mafia; }
   get facilitatorAnnouncement() { return this.discussion.facilitatorAnnouncement; }
   get sessionFacilitatorName() { return this.discussion.sessionFacilitatorName; }
   get isFacilitatorDialogOpen() { return this.discussion.isFacilitatorDialogOpen; }
@@ -318,6 +320,10 @@ export class RetroStore {
 
   setCharades(charades: CharadesState) {
     this.discussion.setCharades(charades);
+  }
+
+  setMafia(mafia: MafiaState) {
+    this.discussion.setMafia(mafia);
   }
 
   setFacilitatorAnnouncement(announcement: FacilitatorAnnouncement | null) {

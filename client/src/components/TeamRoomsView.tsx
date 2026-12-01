@@ -24,7 +24,7 @@ import { RetroStore } from '../store/RetroStore';
 import RoomTiles from './RoomTiles';
 import TeamMembersPanel from './TeamMembersPanel';
 
-export type CreateWarmupKind = 'none' | 'questions' | 'charades';
+export type CreateWarmupKind = 'none' | 'questions' | 'charades' | 'mafia';
 
 export interface CreateRoomDialogState {
   open: boolean;
@@ -312,17 +312,25 @@ const TeamRoomsView: React.FC<Props> = ({
             if (value) createDialog.onWarmupKind(value);
           }}
           sx={{
+            flexWrap: 'wrap',
             '& .MuiToggleButton-root': {
               textTransform: 'none',
               fontWeight: 700,
-              py: 0.9
+              py: 0.9,
+              flex: '1 1 45%'
             }
           }}
         >
           <ToggleButton value="none">Без разминки</ToggleButton>
           <ToggleButton value="questions">Вопросы</ToggleButton>
           <ToggleButton value="charades">Шарады</ToggleButton>
+          <ToggleButton value="mafia">Мафия</ToggleButton>
         </ToggleButtonGroup>
+        {createDialog.warmupKind === 'mafia' && (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Инцидент в проде: саботажники, дежурный и аудитор. Ночью действуют роли, днём команда обсуждает в чате и голосует. Нужно минимум 4 человека.
+          </Typography>
+        )}
         {createDialog.warmupKind === 'charades' && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             Случайный игрок рисует или намекает слово, остальные угадывают в чате. Первый правильный ответ получает очко.

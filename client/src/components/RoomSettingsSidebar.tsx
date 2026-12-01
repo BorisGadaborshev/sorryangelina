@@ -55,11 +55,13 @@ import AcUnitIcon from '@mui/icons-material/AcUnit';
 import CelebrationIcon from '@mui/icons-material/Celebration';
 import QuizIcon from '@mui/icons-material/Quiz';
 import TheaterComedyIcon from '@mui/icons-material/TheaterComedy';
+import BugReportIcon from '@mui/icons-material/BugReport';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { RetroStore } from '../store/RetroStore';
 import { ACCENT_GRADIENT, ACCENT_GRADIENT_HOVER, ACCENT_SHADOW } from './readyButtonStyles';
 import {
   CHARADES_WARMUP_MARKER,
+  MAFIA_WARMUP_MARKER,
   DislikeIconId,
   LikeIconId,
   MAX_VOTE_LIMIT,
@@ -68,6 +70,7 @@ import {
   MIN_VOTE_LIMIT,
   RoomFeatures,
   isCharadesWarmup,
+  isMafiaWarmup,
   visibleWarmupQuestions
 } from '../types';
 import {
@@ -197,6 +200,7 @@ const RoomSettingsSidebar: React.FC<Props> = observer(({ store, open, onClose, t
   const warmupQuestions = store.room?.warmupQuestions ?? [];
   const questionsEnabled = visibleWarmupQuestions(warmupQuestions).length > 0;
   const charadesEnabled = isCharadesWarmup(warmupQuestions);
+  const mafiaEnabled = isMafiaWarmup(warmupQuestions);
 
   const persistWarmupQuestions = (questions: string[]) => {
     if (!canEditFeatures) return;
@@ -224,6 +228,11 @@ const RoomSettingsSidebar: React.FC<Props> = observer(({ store, open, onClose, t
   const toggleCharades = () => {
     if (!canEditFeatures) return;
     persistWarmupQuestions(charadesEnabled ? [] : [CHARADES_WARMUP_MARKER]);
+  };
+
+  const toggleMafia = () => {
+    if (!canEditFeatures) return;
+    persistWarmupQuestions(mafiaEnabled ? [] : [MAFIA_WARMUP_MARKER]);
   };
 
   const updateFeature = <K extends keyof RoomFeatures>(key: K, value: RoomFeatures[K]) => {
@@ -668,6 +677,15 @@ const RoomSettingsSidebar: React.FC<Props> = observer(({ store, open, onClose, t
                 tooltip="Разминка-шарады: случайный игрок рисует слово, остальные угадывают в чате. Можно включить уже в созданной комнате"
                 icon={<TheaterComedyIcon fontSize="inherit" />}
                 onClick={toggleCharades}
+                showTooltip={showTooltips}
+                disabled={!canEditFeatures}
+              />
+              <FeatureToggle
+                active={mafiaEnabled}
+                label="Мафия"
+                tooltip="Разминка «Инцидент»: ночью саботажники роняют прод, днём команда ищет их на стендапе. Нужно минимум 4 человека"
+                icon={<BugReportIcon fontSize="inherit" />}
+                onClick={toggleMafia}
                 showTooltip={showTooltips}
                 disabled={!canEditFeatures}
               />

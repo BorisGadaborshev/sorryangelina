@@ -10,6 +10,7 @@ import { logger } from '../../utils/logger';
 import { isRoomAdmin, moderateRoomText } from '../access';
 import { ChatMessage } from '../../types';
 import { canDrawCharadesStroke, revealCharadesWord, roomAllowsCharadesChat, roomAllowsCharadesDraw, tryCharadesGuess } from '../charades';
+import { isMafiaNight, noteMafiaPlayerLeft } from '../mafia';
 import {
   appendChatMessage,
   cancelPendingUserDeparture,
@@ -130,6 +131,10 @@ export function registerExtrasHandlers(socket: Socket, session: RealtimeSession)
     if (!session.currentUser?.roomId) return;
     const room = await RoomService.getRoom(session.currentUser.roomId);
     if (!room || (!getRoomFeatures(room).chatEnabled && !roomAllowsCharadesChat(room))) return;
+    if (isMafiaNight(room)) {
+      rejectAction(socket, 'Ночью общий чат спит. Обсуждение начнётся на стендапе.');
+      return;
+    }
     const normalized = typeof text === 'string' ? text.trim() : '';
     if (!normalized) return;
     try {
@@ -278,6 +283,7 @@ export function registerExtrasHandlers(socket: Socket, session: RealtimeSession)
       });
       await emitRetroRatingStateToRoom(roomId);
       await emitSprintVipStateToRoom(roomId);
+      if (kickedUser) await noteMafiaPlayerLeft(updatedRoom, kickedUser.name);
     } catch (error) {
       logger.error({ err: error }, 'error kicking user');
       rejectAction(socket, 'Не удалось исключить участника');

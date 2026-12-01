@@ -23,10 +23,11 @@ const ChatTerminal: React.FC<Props> = observer(({
   draftRef.current = draft;
 
   const messages = store.chatMessages.slice(-200);
+  const nightSilence = store.mafia.active && store.mafia.phase === 'night';
 
   const handleSend = () => {
     const text = draftRef.current.trim();
-    if (!text) return;
+    if (!text || (store.mafia.active && store.mafia.phase === 'night')) return;
     draftRef.current = '';
     setDraft('');
     store.socketService?.sendChatMessage(text);
@@ -89,8 +90,9 @@ const ChatTerminal: React.FC<Props> = observer(({
         <TextField
           size="small"
           fullWidth
-          placeholder={placeholder}
+          placeholder={nightSilence ? 'Ночью чат спит. Обсуждение на стендапе.' : placeholder}
           value={draft}
+          disabled={nightSilence}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -106,7 +108,7 @@ const ChatTerminal: React.FC<Props> = observer(({
             }
           }}
         />
-        <Button type="submit" variant="contained" disabled={!draft.trim()}>
+        <Button type="submit" variant="contained" disabled={nightSilence || !draft.trim()}>
           Отпр.
         </Button>
       </Box>

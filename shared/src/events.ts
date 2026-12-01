@@ -25,6 +25,7 @@ import type {
   User,
   WhiteboardStroke
 } from './domain';
+import type { MafiaState } from './mafia';
 
 export type VoteChoice = 'like' | 'dislike';
 
@@ -185,6 +186,10 @@ export interface ChatPayload {
   text: string;
 }
 
+export interface MafiaPickPayload {
+  target: string;
+}
+
 export interface BackgroundPayload {
   backgroundImage: string;
 }
@@ -237,6 +242,8 @@ export interface ClientToServerEvents {
   'set-user-mood': (payload: MoodPayload) => void;
   'send-chat-message': (payload: ChatPayload) => void;
   'reveal-charades-word': (payload?: EmptyPayload) => void;
+  'mafia-pick': (payload: MafiaPickPayload) => void;
+  'mafia-advance': (payload?: EmptyPayload) => void;
   'whiteboard-stroke': (payload: WhiteboardStroke) => void;
   'clear-whiteboard': (payload?: EmptyPayload) => void;
   'set-room-background': (payload: BackgroundPayload) => void;
@@ -288,6 +295,7 @@ export interface ServerToClientEvents {
   'warmup-state': (warmup: WarmupState) => void;
   'warmup-questions-updated': (payload: { warmupQuestions: string[] }) => void;
   'charades-state': (charades: CharadesState) => void;
+  'mafia-state': (mafia: MafiaState) => void;
   'facilitator-selected': (announcement: FacilitatorAnnouncement | null) => void;
   'discussion-navigation': (state: DiscussionNavigationState) => void;
   'discussion-hands': (payload: { hands: DiscussionHand[] }) => void;

@@ -8,6 +8,7 @@ import { registerDiscussionHandlers } from './discussion';
 import { registerTimerHandlers } from './timer';
 import { registerRatingHandlers } from './rating';
 import { registerWarmupHandlers } from './warmup';
+import { registerMafiaHandlers } from './mafia';
 import { registerExtrasHandlers } from './extras';
 
 export function registerSocketHandlers(socket: Socket, session: RealtimeSession): void {
@@ -19,5 +20,6 @@ export function registerSocketHandlers(socket: Socket, session: RealtimeSession)
   registerTimerHandlers(socket, session);
   registerRatingHandlers(socket, session);
   registerWarmupHandlers(socket, session);
+  registerMafiaHandlers(socket, session);
   registerExtrasHandlers(socket, session);
 }

@@ -24,6 +24,7 @@ import {
   visibleWarmupQuestions
 } from '../types';
 import { clearCharades, ensureCharadesPlaying, restoreCharades, serializeCharades } from './charades';
+import { clearMafia, noteMafiaPlayerLeft, restoreMafia, serializeMafia } from './mafia';
 import { RealtimeSession } from './session';
 import { normalizeRoomFeatures } from '../utils/roomFeatures';
 import { RoomCache } from '../services/RoomCache';
@@ -444,11 +445,12 @@ export const persistRoomEphemeral = async (roomId: string): Promise<void> => {
       : null,
     facilitator: facilitator ?? null,
     discussion: discussion ?? null,
-    warmup: warmup || serializeCharades(roomId)
+    warmup: warmup || serializeCharades(roomId) || serializeMafia(roomId)
       ? {
           answers: Array.from((warmup?.answers ?? new Map()).entries()),
           resultsVisible: warmup?.resultsVisible ?? false,
-          charades: serializeCharades(roomId)
+          charades: serializeCharades(roomId),
+          mafia: serializeMafia(roomId)
         }
       : null
   };
@@ -476,6 +478,9 @@ export const hydrateRoomEphemeral = (roomId: string): Promise<void> => {
       }
       if (stored.warmup?.charades) {
         restoreCharades(roomId, stored.warmup.charades);
+      }
+      if (stored.warmup?.mafia) {
+        restoreMafia(roomId, stored.warmup.mafia);
       }
       if (stored.facilitator && !roomLastFacilitators.has(roomId)) {
         roomLastFacilitators.set(roomId, stored.facilitator);
@@ -793,6 +798,8 @@ export const persistUserLeave = async (
     emitDiscussionHands(roomId);
   }
 
+  await noteMafiaPlayerLeft(updatedRoom, user.name);
+
   if (updatedRoom.users.length === 0) {
     roomSprintVipVotes.delete(roomId);
     roomArkanoidScores.delete(roomId);
@@ -929,6 +936,7 @@ export function clearRoomRuntimeState(roomId: string, emitTimerReset = false): v
   roomRetroRatings.delete(roomId);
   roomWarmups.delete(roomId);
   clearCharades(roomId);
+  clearMafia(roomId);
   roomFacilitators.delete(roomId);
   roomLastFacilitators.delete(roomId);
   roomDiscussionNavigation.delete(roomId);

@@ -5,8 +5,10 @@ import {
   DiscussionNavigationState,
   FacilitatorAnnouncement,
   EMPTY_CHARADES_STATE,
+  EMPTY_MAFIA_STATE,
   EMPTY_WARMUP_STATE,
   CharadesState,
+  MafiaState,
   RetroRatingState,
   WarmupState
 } from '../types';
@@ -29,6 +31,7 @@ export class DiscussionStore {
   retroRating: RetroRatingState = { ...EMPTY_RATING };
   warmup: WarmupState = { ...EMPTY_WARMUP_STATE };
   charades: CharadesState = { ...EMPTY_CHARADES_STATE };
+  mafia: MafiaState = { ...EMPTY_MAFIA_STATE };
 
   constructor(private readonly joinedRoomId: () => string | undefined) {
     makeAutoObservable(this, { joinedRoomId: false } as object, { autoBind: true });
@@ -63,6 +66,10 @@ export class DiscussionStore {
 
   setCharades(charades: CharadesState) {
     this.charades = charades;
+  }
+
+  setMafia(mafia: MafiaState) {
+    this.mafia = mafia;
   }
 
   setFacilitatorAnnouncement(announcement: FacilitatorAnnouncement | null, announce = true) {
@@ -133,5 +140,6 @@ export class DiscussionStore {
     this.retroRating = { ...EMPTY_RATING };
     this.warmup = { ...EMPTY_WARMUP_STATE };
     this.charades = { ...EMPTY_CHARADES_STATE };
+    this.mafia = { ...EMPTY_MAFIA_STATE };
   }
 }

@@ -40,6 +40,23 @@ export interface StoredWarmup {
   answers: Array<[string, string[]]>;
   resultsVisible: boolean;
   charades?: StoredCharades;
+  mafia?: {
+    phase: 'lobby' | 'night' | 'dawn' | 'day' | 'vote' | 'verdict' | 'ended';
+    round: number;
+    players: Array<{
+      name: string;
+      role: 'developer' | 'saboteur' | 'oncall' | 'auditor';
+      alive: boolean;
+      eliminatedBy?: 'night' | 'vote' | 'left';
+      auditLog: Array<{ name: string; saboteur: boolean; round: number }>;
+    }>;
+    log: Array<{ id: string; text: string }>;
+    nightPicks: Array<[string, string]>;
+    votes: Array<[string, string]>;
+    phaseEndsAt?: number;
+    winner?: 'developers' | 'saboteurs';
+    seq: number;
+  };
 }
 
 export interface StoredRoomRuntime {

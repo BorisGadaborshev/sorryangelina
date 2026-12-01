@@ -8,12 +8,15 @@ import { isRoomAdmin, moderateRoomText } from '../access';
 import {
   CHARADES_WARMUP_MARKER,
   EMPTY_CHARADES_STATE,
+  MAFIA_WARMUP_MARKER,
   isCharadesWarmup,
+  isMafiaWarmup,
   normalizeWarmupAnswers,
   normalizeWarmupQuestions,
   visibleWarmupQuestions
 } from '../../types';
 import { ensureCharadesPlaying } from '../charades';
+import { emitMafiaCleared, ensureMafia } from '../mafia';
 import {
   emitWarmupStateToRoom,
   getWarmupRoomState,
@@ -37,7 +40,7 @@ export function registerWarmupHandlers(socket: Socket, session: RealtimeSession)
       if (!room || !isRoomAdmin(room, actor.name)) return;
 
       const normalized = normalizeWarmupQuestions(warmupQuestions);
-      const toModerate = normalized.filter((question) => question !== CHARADES_WARMUP_MARKER);
+      const toModerate = normalized.filter((question) => question !== CHARADES_WARMUP_MARKER && question !== MAFIA_WARMUP_MARKER);
       if (toModerate.length > 0) {
         await assertNoProfanity(toModerate.map((text) => ({ kind: 'card' as const, text })));
       }
@@ -53,7 +56,8 @@ export function registerWarmupHandlers(socket: Socket, session: RealtimeSession)
       warmup.resultsVisible = false;
 
       const hasWarmup = visibleWarmupQuestions(updated.warmupQuestions || []).length > 0
-        || isCharadesWarmup(updated.warmupQuestions);
+        || isCharadesWarmup(updated.warmupQuestions)
+        || isMafiaWarmup(updated.warmupQuestions);
       let roomState = updated;
       if (updated.phase === 'warmup' && !hasWarmup) {
         const nextRoom = await RoomService.updatePhase(updated.id, 'creation', actor.id, actor.name);
@@ -74,9 +78,19 @@ export function registerWarmupHandlers(socket: Socket, session: RealtimeSession)
       await persistRoomEphemeral(roomState.id);
       await emitWarmupStateToRoom(roomState.id);
       if (isCharadesWarmup(roomState.warmupQuestions) && roomState.phase === 'warmup') {
+        emitMafiaCleared(roomState.id);
         await ensureCharadesPlaying(roomState.id);
-      } else if (!isCharadesWarmup(roomState.warmupQuestions)) {
+      } else if (isMafiaWarmup(roomState.warmupQuestions) && roomState.phase === 'warmup') {
         io.to(roomState.id).emit('charades-state', EMPTY_CHARADES_STATE);
+        emitMafiaCleared(roomState.id);
+        await ensureMafia(roomState.id);
+      } else {
+        if (!isCharadesWarmup(roomState.warmupQuestions)) {
+          io.to(roomState.id).emit('charades-state', EMPTY_CHARADES_STATE);
+        }
+        if (!isMafiaWarmup(roomState.warmupQuestions)) {
+          emitMafiaCleared(roomState.id);
+        }
       }
     } catch (error) {
       if (error instanceof ContentModerationError) {
@@ -94,7 +108,7 @@ export function registerWarmupHandlers(socket: Socket, session: RealtimeSession)
     try {
       const room = await RoomService.getRoom(session.currentUser.roomId);
       if (!room || room.phase !== 'warmup') return;
-      if (isCharadesWarmup(room.warmupQuestions)) return;
+      if (isCharadesWarmup(room.warmupQuestions) || isMafiaWarmup(room.warmupQuestions)) return;
       const questions = visibleWarmupQuestions(normalizeWarmupQuestions(room.warmupQuestions));
       if (questions.length === 0) {
         rejectAction(socket, 'В этой комнате нет разминки');

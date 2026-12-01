@@ -1,3 +1,5 @@
+import { MAFIA_WARMUP_MARKER } from './mafia';
+
 export type Mood = 'great' | 'good' | 'neutral' | 'bad' | 'awful';
 export const PHASES = ['warmup', 'creation', 'grouping', 'voting', 'discussion', 'roadmap', 'rating'] as const;
 export type Phase = (typeof PHASES)[number];
@@ -924,8 +926,10 @@ export const EMPTY_CHARADES_STATE: CharadesState = {
 export const isCharadesWarmup = (questions?: string[] | null): boolean =>
   Array.isArray(questions) && questions.includes(CHARADES_WARMUP_MARKER);
 
+const HIDDEN_WARMUP_MARKERS = new Set([CHARADES_WARMUP_MARKER, MAFIA_WARMUP_MARKER]);
+
 export const visibleWarmupQuestions = (questions: string[]): string[] =>
-  questions.filter((question) => question !== CHARADES_WARMUP_MARKER);
+  questions.filter((question) => !HIDDEN_WARMUP_MARKERS.has(question));
 
 export const normalizeCharadesText = (value: string): string =>
   value

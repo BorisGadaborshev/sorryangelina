@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { RetroStore } from '../../store/RetroStore';
 import { teamApi } from '../../services/teamApi';
-import { AvailableRoom, CHARADES_WARMUP_MARKER, RetroTemplateChoice } from '../../types';
+import { AvailableRoom, CHARADES_WARMUP_MARKER, MAFIA_WARMUP_MARKER, RetroTemplateChoice } from '../../types';
 import type {
   CreateRoomDialogState,
   CreateWarmupKind,
@@ -133,7 +133,9 @@ export function useRoomDialogs({ store, availableRooms, refreshRooms, setIsLoadi
           template: createTemplateRef.current,
           warmupQuestions: createWarmupKind === 'questions'
             ? createWarmupQuestions
-            : (createWarmupKind === 'charades' ? [CHARADES_WARMUP_MARKER] : [])
+            : (createWarmupKind === 'charades'
+              ? [CHARADES_WARMUP_MARKER]
+              : (createWarmupKind === 'mafia' ? [MAFIA_WARMUP_MARKER] : []))
         }
       );
       setIsCreateOpen(false);

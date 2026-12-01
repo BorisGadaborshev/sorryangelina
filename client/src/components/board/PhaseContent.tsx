@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Box, CircularProgress } from '@mui/material';
 import { DragDropContext, DropResult } from '@hello-pangea/dnd';
+import { isMafiaWarmup } from '../../types';
 import { RetroStore } from '../../store/RetroStore';
 import ErrorBoundary from '../ErrorBoundary';
 import RetroColumn from '../RetroColumn';
@@ -10,6 +11,7 @@ const DiscussionView = lazy(() => import('../DiscussionView'));
 const RetroRatingView = lazy(() => import('../RetroRatingView'));
 const RoadmapView = lazy(() => import('../RoadmapView'));
 const WarmupView = lazy(() => import('../WarmupView'));
+const MafiaView = lazy(() => import('../MafiaView'));
 
 interface Props {
   store: RetroStore;
@@ -76,9 +78,13 @@ const PhaseContent: React.FC<Props> = observer((props) => {
   let phaseView: React.ReactNode;
   switch (store.phase) {
     case 'warmup':
-      phaseView = store.charades.active
-        ? <Box sx={{ height: '100%', minHeight: 280 }} />
-        : <WarmupView store={store} />;
+      if (isMafiaWarmup(store.room?.warmupQuestions)) {
+        phaseView = <MafiaView store={store} />;
+      } else {
+        phaseView = store.charades.active
+          ? <Box sx={{ height: '100%', minHeight: 280 }} />
+          : <WarmupView store={store} />;
+      }
       break;
     case 'discussion':
       phaseView = <DiscussionView store={store} />;

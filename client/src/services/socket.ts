@@ -1,7 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import { isPhaseTimerDuration, type ClientToServerEvents, type ServerToClientEvents } from '@sorryangelina/shared';
 import { RetroStore } from '../store/RetroStore';
-import { Room, RoomState, User, Card, CardComment, CardReaction, CardTask, FacilitatorAnnouncement, DiscussionBurst, DiscussionHand, DiscussionNavigationState, Phase, PhaseTimerState, ChatMessage, Mood, RetroRatingState, WarmupState, CharadesState, RoomFeatures, SprintVipState, ArkanoidScoreEntry, CatRunScoreEntry, WhiteboardStroke, CreateRoomOptions, ColumnColorId } from '../types';
+import { Room, RoomState, User, Card, CardComment, CardReaction, CardTask, FacilitatorAnnouncement, DiscussionBurst, DiscussionHand, DiscussionNavigationState, Phase, PhaseTimerState, ChatMessage, Mood, RetroRatingState, WarmupState, CharadesState, MafiaState, RoomFeatures, SprintVipState, ArkanoidScoreEntry, CatRunScoreEntry, WhiteboardStroke, CreateRoomOptions, ColumnColorId } from '../types';
 import { getApiBase } from '../utils/apiBase';
 import { log } from '../utils/logger';
 import { classifyServerError, mapServerError, SessionError } from '../utils/errors';
@@ -328,6 +328,10 @@ export class SocketService {
 
     this.socket.on('charades-state', (charades: CharadesState) => {
       this.store.setCharades(charades);
+    });
+
+    this.socket.on('mafia-state', (mafia: MafiaState) => {
+      this.store.setMafia(mafia);
     });
 
     this.socket.on('facilitator-selected', (announcement: FacilitatorAnnouncement | null) => {
@@ -760,6 +764,15 @@ export class SocketService {
 
   revealCharadesWord(): void {
     this.socket.emit('reveal-charades-word');
+  }
+
+  pickMafia(target: string): void {
+    this.socket.emit('mafia-pick', { target });
+  }
+
+  advanceMafia(): void {
+    if (!this.store.isAdmin) return;
+    this.socket.emit('mafia-advance');
   }
 
   setUserMood(mood: Mood): void {

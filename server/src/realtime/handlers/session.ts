@@ -4,6 +4,7 @@ import { on, rejectAction } from '../on';
 import { RealtimeSession } from '../session';
 import { User, CHARADES_WARMUP_MARKER, isRetroTemplateChoice, resolveRetroTemplateId, normalizeWarmupQuestions, toRoomBoardState } from '../../types';
 import { emitCharadesStateToSocket, ensureCharadesPlaying } from '../charades';
+import { emitMafiaStateToSocket, ensureMafia } from '../mafia';
 import { RoomService } from '../../services/RoomService';
 import { TeamService } from '../../services/TeamService';
 import { BUILTIN_TEAM_ID } from '../../services/TeamService';
@@ -98,6 +99,7 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
       emitRetroRatingStateToSocket(socket, room);
       emitWarmupStateToSocket(socket, room);
       emitCharadesStateToSocket(socket, roomId);
+      emitMafiaStateToSocket(socket, room);
       emitSprintVipStateToSocket(socket, room);
       emitArkanoidScoresToSocket(socket, roomId);
       emitCatRunScoresToSocket(socket, roomId);
@@ -105,6 +107,7 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
       emitFacilitatorToSocket(socket, roomId, room);
       emitDiscussionHandsToSocket(socket, roomId);
       await ensureCharadesPlaying(roomId);
+      await ensureMafia(roomId);
     } catch (error) {
       logger.error({ err: error }, 'error restoring session');
       socket.emit('session-expired');
@@ -187,10 +190,12 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
       emitRetroRatingStateToSocket(socket, room);
       emitWarmupStateToSocket(socket, room);
       emitCharadesStateToSocket(socket, roomId);
+      emitMafiaStateToSocket(socket, room);
       emitSprintVipStateToSocket(socket, room);
       emitArkanoidScoresToSocket(socket, roomId);
       emitCatRunScoresToSocket(socket, roomId);
       await ensureCharadesPlaying(roomId);
+      await ensureMafia(roomId);
     } catch (error) {
       const limitMessage = error instanceof ContentModerationError || error instanceof UsageLimitError
         ? error.message
@@ -286,6 +291,7 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
       emitRetroRatingStateToSocket(socket, room);
       emitWarmupStateToSocket(socket, room);
       emitCharadesStateToSocket(socket, roomId);
+      emitMafiaStateToSocket(socket, room);
       emitSprintVipStateToSocket(socket, room);
       emitArkanoidScoresToSocket(socket, roomId);
       emitCatRunScoresToSocket(socket, roomId);
@@ -304,6 +310,7 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
       await emitRetroRatingStateToRoom(roomId);
       await emitWarmupStateToRoom(roomId);
       await ensureCharadesPlaying(roomId);
+      await ensureMafia(roomId);
       await emitSprintVipStateToRoom(roomId);
     } catch (error) {
       logger.error({ err: error }, 'error joining room');
