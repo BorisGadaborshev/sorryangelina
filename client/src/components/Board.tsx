@@ -20,7 +20,6 @@ import { isCharadesWarmup } from '../types';
 import CharadesHud from './CharadesHud';
 import { useBoardMood } from './board/useBoardMood';
 import { useAllReadyPrompt } from './board/useAllReadyPrompt';
-import { setFloorCatArkanoidActive } from './floorCatPreference';
 import FloorCat from './FloorCat';
 import BoardWeather from './BoardWeather';
 
@@ -186,11 +185,6 @@ const Board: React.FC<Props> = observer(({ store, themeMode, onToggleTheme }) =>
       setIsCatRunEnabled(false);
     }
   }, [canPlayCatRun, isCatRunEnabled]);
-
-  useEffect(() => {
-    setFloorCatArkanoidActive(isArkanoidEnabled || isCatRunEnabled);
-    return () => setFloorCatArkanoidActive(false);
-  }, [isArkanoidEnabled, isCatRunEnabled]);
 
   const submitRejoin = async () => {
     const session = readStoredSession();
@@ -607,7 +601,7 @@ const Board: React.FC<Props> = observer(({ store, themeMode, onToggleTheme }) =>
           </Suspense>
         </ErrorBoundary>
       ) : (
-        <FloorCat />
+        <FloorCat hidden={isArkanoidEnabled} />
       )}
     </Box>
   );

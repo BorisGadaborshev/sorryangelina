@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { Box, Button, TextField, Typography } from '@mui/material';
 import { RetroStore } from '../store/RetroStore';
@@ -19,14 +19,22 @@ const ChatTerminal: React.FC<Props> = observer(({
   placeholder = 'Введите сообщение...'
 }) => {
   const [draft, setDraft] = useState('');
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   const messages = store.chatMessages.slice(-200);
 
   const handleSend = () => {
-    const text = draft.trim();
+    const text = draftRef.current.trim();
     if (!text) return;
-    store.socketService?.sendChatMessage(text);
+    draftRef.current = '';
     setDraft('');
+    store.socketService?.sendChatMessage(text);
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    handleSend();
   };
 
   return (
@@ -73,7 +81,11 @@ const ChatTerminal: React.FC<Props> = observer(({
       </Box>
       )}
 
-      <Box sx={{ p: 1, borderTop: showMessages ? '1px solid rgba(255,255,255,0.1)' : 0, bgcolor: '#151a26', display: 'flex', gap: 1 }}>
+      <Box
+        component="form"
+        onSubmit={submit}
+        sx={{ p: 1, borderTop: showMessages ? '1px solid rgba(255,255,255,0.1)' : 0, bgcolor: '#151a26', display: 'flex', gap: 1 }}
+      >
         <TextField
           size="small"
           fullWidth
@@ -81,11 +93,11 @@ const ChatTerminal: React.FC<Props> = observer(({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              handleSend();
-            }
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            handleSend();
           }}
+          inputProps={{ enterKeyHint: 'send' }}
           InputProps={{
             sx: {
               fontFamily: 'inherit',
@@ -94,7 +106,7 @@ const ChatTerminal: React.FC<Props> = observer(({
             }
           }}
         />
-        <Button variant="contained" onClick={handleSend} disabled={!draft.trim()}>
+        <Button type="submit" variant="contained" disabled={!draft.trim()}>
           Отпр.
         </Button>
       </Box>

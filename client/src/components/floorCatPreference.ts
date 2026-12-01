@@ -1,8 +1,6 @@
 const ENABLED_KEY = 'floorCatEnabled';
 export const FLOOR_CAT_VISIBILITY_EVENT = 'floor-cat-visibility';
 
-let arkanoidActive = false;
-
 const notify = () => {
   window.dispatchEvent(new CustomEvent(FLOOR_CAT_VISIBILITY_EVENT));
 };
@@ -23,11 +21,3 @@ export const setFloorCatEnabled = (enabled: boolean) => {
   }
   notify();
 };
-
-export const setFloorCatArkanoidActive = (active: boolean) => {
-  if (arkanoidActive === active) return;
-  arkanoidActive = active;
-  notify();
-};
-
-export const isFloorCatVisible = (): boolean => readFloorCatEnabled() && !arkanoidActive;

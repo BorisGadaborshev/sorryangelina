@@ -35,6 +35,7 @@ export class ExtrasStore {
 
   setChatHistory(messages: ChatMessage[]) {
     this.chatMessages = messages;
+    if (messages.length === 0) this.unreadChatCount = 0;
   }
 
   setChatPanelOpen(open: boolean) {

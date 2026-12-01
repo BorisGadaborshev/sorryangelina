@@ -7,7 +7,7 @@ import {
 import { pickCharadesWord } from '../services/CharadesWords';
 import { RoomService } from '../services/RoomService';
 import { logger } from '../utils/logger';
-import { io, persistRoomEphemeral, roomWhiteboards } from './runtime';
+import { io, persistRoomEphemeral, roomChats, roomWhiteboards } from './runtime';
 
 export interface CharadesRoomState {
   drawerName: string | null;
@@ -32,6 +32,8 @@ export interface StoredCharades {
   scores: Array<[string, number]>;
   previousDrawer: string | null;
 }
+
+const NEXT_ROUND_DELAY_MS = 2800;
 
 const roomCharades = new Map<string, CharadesRoomState>();
 const nextRoundTimers = new Map<string, NodeJS.Timeout>();
@@ -134,6 +136,11 @@ const clearBoard = (roomId: string): void => {
   io.to(roomId).emit('whiteboard-cleared');
 };
 
+const clearChat = (roomId: string): void => {
+  roomChats.set(roomId, []);
+  io.to(roomId).emit('chat-history', { messages: [] });
+};
+
 const pickDrawer = (room: Room, previousDrawer: string | null): string | null => {
   if (room.users.length === 0) return null;
   const others = previousDrawer
@@ -219,9 +226,10 @@ const scheduleNextRound = (roomId: string): void => {
     void (async () => {
       const room = await RoomService.getRoom(roomId);
       if (!room || !isCharadesPhase(room)) return;
+      if (getCharadesRoomState(roomId).winnerName) clearChat(roomId);
       await startRound(room);
     })();
-  }, 2800);
+  }, NEXT_ROUND_DELAY_MS);
   nextRoundTimers.set(roomId, timeout);
 };
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTheme } from '@mui/material/styles';
 import './FloorCat.css';
-import { FLOOR_CAT_VISIBILITY_EVENT, isFloorCatVisible } from './floorCatPreference';
+import { FLOOR_CAT_VISIBILITY_EVENT, readFloorCatEnabled } from './floorCatPreference';
 import {
   BOARD_WEATHER_KIND_EVENT,
   readActiveBoardWeatherKind
@@ -378,16 +378,16 @@ const FloorCatActor: React.FC = observer(() => {
   );
 });
 
-const FloorCat: React.FC = () => {
-  const [shown, setShown] = useState(isFloorCatVisible);
+const FloorCat: React.FC<{ hidden?: boolean }> = ({ hidden = false }) => {
+  const [enabled, setEnabled] = useState(readFloorCatEnabled);
 
   useEffect(() => {
-    const sync = () => setShown(isFloorCatVisible());
+    const sync = () => setEnabled(readFloorCatEnabled());
     window.addEventListener(FLOOR_CAT_VISIBILITY_EVENT, sync);
     return () => window.removeEventListener(FLOOR_CAT_VISIBILITY_EVENT, sync);
   }, []);
 
-  if (!shown) return null;
+  if (hidden || !enabled) return null;
   return <FloorCatActor />;
 };
 
