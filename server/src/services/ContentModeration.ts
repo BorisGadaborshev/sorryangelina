@@ -15,8 +15,36 @@ export interface ModeratedField {
 }
 
 const POLZA_URL = 'https://polza.ai/api/v1/chat/completions';
-const MODEL = 'openai/gpt-5-nano';
+const MODELS = ['openai/gpt-4o-mini', 'openai/gpt-5-nano'];
 const REQUEST_TIMEOUT_MS = 12000;
+
+const TOKEN_PREFIXES = [
+  'хуй', 'хуя', 'хуе', 'хуи',
+  'пизд',
+  'бляд',
+  'ебан', 'ебат', 'ебаш', 'еблан', 'ебло',
+  'заеб', 'уеба', 'уеби', 'проеб', 'наеб', 'выеб', 'долбоеб',
+  'мудак', 'мудил', 'мудач',
+  'пидор', 'пидар', 'пидр',
+  'гандон',
+  'залуп',
+  'дроч'
+];
+
+const WHOLE_TOKENS = new Set(['бля', 'блять', 'сука', 'суки', 'суку', 'суке', 'манда']);
+
+const moderationTokens = (text: string): string[] =>
+  text
+    .toLocaleLowerCase('ru-RU')
+    .replace(/ё/g, 'е')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+export const textHasProfanity = (text: string): boolean =>
+  moderationTokens(text).some((token) =>
+    WHOLE_TOKENS.has(token) || TOKEN_PREFIXES.some((prefix) => token.startsWith(prefix))
+  );
 
 const FIELD_MESSAGES: Record<ModeratedFieldKind, string> = {
   team: 'Название команды содержит нецензурные слова',
@@ -68,20 +96,19 @@ const parseDecision = (content: string): { allowed: boolean; kind?: string } => 
   throw new Error('Moderation response is not JSON');
 };
 
-export const assertNoProfanity = async (fields: ModeratedField[]): Promise<void> => {
-  const prepared = fields
-    .map((field) => ({ kind: field.kind, text: field.text.trim().replace(/\s+/g, ' ') }))
-    .filter((field) => field.text.length > 0);
-  if (prepared.length === 0) return;
+const localModerationError = (fields: ModeratedField[]): ContentModerationError | null => {
+  const blocked = fields.find((field) => textHasProfanity(field.text));
+  if (!blocked) return null;
+  return new ContentModerationError(FIELD_MESSAGES[blocked.kind]);
+};
 
-  const apiKey = process.env.POLZA_API_KEY?.trim();
-  if (!apiKey) {
-    throw new ContentModerationError('Не удалось проверить текст на цензуру. Попробуйте ещё раз.');
-  }
-
+const requestDecision = async (
+  model: string,
+  apiKey: string,
+  fields: ModeratedField[]
+): Promise<{ allowed: boolean; kind?: string } | 'unavailable'> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
   try {
     const response = await fetch(POLZA_URL, {
       method: 'POST',
@@ -91,41 +118,61 @@ export const assertNoProfanity = async (fields: ModeratedField[]): Promise<void>
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: MODEL,
+        model,
         temperature: 0,
-        max_tokens: 800,
-        reasoning: { effort: 'low' },
+        max_tokens: 80,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: JSON.stringify({ fields: prepared }) }
+          { role: 'user', content: JSON.stringify({ fields }) }
         ]
       })
     });
 
+    if (response.status === 429 || response.status >= 500) {
+      const details = await response.text();
+      logger.warn({ model, status: response.status, details: details.slice(0, 240) }, 'content moderation model unavailable');
+      return 'unavailable';
+    }
     if (!response.ok) {
       const details = await response.text();
-      logger.error({ status: response.status, details: details.slice(0, 300) }, 'content moderation request failed');
-      throw new ContentModerationError('Не удалось проверить текст на цензуру. Попробуйте ещё раз.');
+      logger.error({ model, status: response.status, details: details.slice(0, 300) }, 'content moderation request failed');
+      return 'unavailable';
     }
 
     const payload = await response.json() as {
       choices?: Array<{ message?: { content?: string | null } }>;
     };
     const content = payload.choices?.[0]?.message?.content;
-    if (!content) {
-      throw new Error('Moderation response is empty');
-    }
-
-    const decision = parseDecision(content);
-    if (!decision.allowed) {
-      throw new ContentModerationError(rejectionMessage(decision.kind, prepared));
-    }
+    if (!content) return 'unavailable';
+    return parseDecision(content);
   } catch (error) {
-    if (error instanceof ContentModerationError) throw error;
-    logger.error({ err: error }, 'content moderation error');
-    throw new ContentModerationError('Не удалось проверить текст на цензуру. Попробуйте ещё раз.');
+    logger.warn({ err: error, model }, 'content moderation model request failed');
+    return 'unavailable';
   } finally {
     clearTimeout(timeout);
   }
+};
+
+export const assertNoProfanity = async (fields: ModeratedField[]): Promise<void> => {
+  const prepared = fields
+    .map((field) => ({ kind: field.kind, text: field.text.trim().replace(/\s+/g, ' ') }))
+    .filter((field) => field.text.length > 0);
+  if (prepared.length === 0) return;
+
+  const apiKey = process.env.POLZA_API_KEY?.trim();
+  if (apiKey) {
+    for (const model of MODELS) {
+      const decision = await requestDecision(model, apiKey, prepared);
+      if (decision === 'unavailable') continue;
+      if (!decision.allowed) {
+        throw new ContentModerationError(rejectionMessage(decision.kind, prepared));
+      }
+      return;
+    }
+  }
+
+  const localError = localModerationError(prepared);
+  if (localError) throw localError;
+  logger.warn('content moderation provider unavailable, allowed text after local word list');
 };

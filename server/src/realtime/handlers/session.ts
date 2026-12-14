@@ -2,7 +2,7 @@ import { Socket } from 'socket.io';
 import { logger } from '../../utils/logger';
 import { on, rejectAction } from '../on';
 import { RealtimeSession } from '../session';
-import { User, CHARADES_WARMUP_MARKER, isRetroTemplateChoice, resolveRetroTemplateId, normalizeWarmupQuestions, toRoomBoardState } from '../../types';
+import { User, CHARADES_WARMUP_MARKER, MAFIA_WARMUP_MARKER, isRetroTemplateChoice, resolveRetroTemplateId, normalizeWarmupQuestions, toRoomBoardState } from '../../types';
 import { emitCharadesStateToSocket, ensureCharadesPlaying } from '../charades';
 import { emitMafiaStateToSocket, ensureMafia } from '../mafia';
 import { RoomService } from '../../services/RoomService';
@@ -146,7 +146,9 @@ export function registerSessionHandlers(socket: Socket, session: RealtimeSession
         return;
       }
       const normalizedWarmupQuestions = normalizeWarmupQuestions(warmupQuestions);
-      const questionsToModerate = normalizedWarmupQuestions.filter((question) => question !== CHARADES_WARMUP_MARKER);
+      const questionsToModerate = normalizedWarmupQuestions.filter(
+        (question) => question !== CHARADES_WARMUP_MARKER && question !== MAFIA_WARMUP_MARKER
+      );
       if (questionsToModerate.length > 0) {
         await assertNoProfanity(questionsToModerate.map((text) => ({ kind: 'card' as const, text })));
       }
