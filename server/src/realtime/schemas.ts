@@ -134,9 +134,20 @@ export const eventSchemas: Record<ClientEventName, z.ZodTypeAny> = {
     mood: z.enum(['great', 'good', 'neutral', 'bad', 'awful'])
   }).passthrough(),
   'send-chat-message': z.object({ text: shortText }).passthrough(),
+  'choose-charades-word': z.object({ round: z.number().int().positive(), index: z.number().int().nonnegative() }),
   'reveal-charades-word': z.object({}).passthrough(),
-  'mafia-pick': z.object({ target: z.string().trim().min(1).max(80) }).passthrough(),
-  'mafia-advance': z.object({}).passthrough(),
+  'mafia-pick': z.object({
+    target: z.string().trim().min(1).max(80), deadline: z.number(), confirm: z.boolean().optional()
+  }),
+  'mafia-chat': z.object({ text: z.string().trim().min(1).max(300), deadline: z.number() }),
+  'mafia-settings': z.object({
+    night: z.number().int().min(10).max(120),
+    day: z.number().int().min(30).max(300),
+    vote: z.number().int().min(10).max(120),
+    autoAdvance: z.boolean(),
+    revealRole: z.boolean()
+  }).partial().strict(),
+  'mafia-advance': z.object({ phase: z.string(), deadline: z.number().optional() }),
   'whiteboard-stroke': z.object({}).passthrough(),
   'clear-whiteboard': z.object({}).passthrough(),
   'set-room-background': z.object({

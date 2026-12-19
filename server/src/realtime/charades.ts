@@ -1,10 +1,11 @@
+import type { StoredCharades } from '../services/RoomRuntimeStore';
 import {
   CharadesState,
   isCharadesWarmup,
   isCorrectCharadesGuess,
   Room
 } from '../types';
-import { pickCharadesWord } from '../services/CharadesWords';
+import { pickCharadesOptions } from '../services/CharadesWords';
 import { RoomService } from '../services/RoomService';
 import { logger } from '../utils/logger';
 import { io, persistRoomEphemeral, roomChats, roomWhiteboards } from './runtime';
@@ -12,24 +13,13 @@ import { io, persistRoomEphemeral, roomChats, roomWhiteboards } from './runtime'
 export interface CharadesRoomState {
   drawerName: string | null;
   word: string | null;
-  status: 'waiting' | 'playing' | 'guessed';
+  status: CharadesState['status'];
+  wordOptions: string[];
   winnerName: string | null;
   lastWord: string | null;
   round: number;
   usedWords: string[];
   scores: Map<string, number>;
-  previousDrawer: string | null;
-}
-
-export interface StoredCharades {
-  drawerName: string | null;
-  word: string | null;
-  status: CharadesRoomState['status'];
-  winnerName: string | null;
-  lastWord: string | null;
-  round: number;
-  usedWords: string[];
-  scores: Array<[string, number]>;
   previousDrawer: string | null;
 }
 
@@ -42,6 +32,7 @@ const roundLocks = new Map<string, Promise<void>>();
 const emptyCharades = (): CharadesRoomState => ({
   drawerName: null,
   word: null,
+  wordOptions: [],
   status: 'waiting',
   winnerName: null,
   lastWord: null,
@@ -65,6 +56,7 @@ export const serializeCharades = (roomId: string): StoredCharades | undefined =>
   return {
     drawerName: game.drawerName,
     word: game.word,
+    wordOptions: game.wordOptions,
     status: game.status,
     winnerName: game.winnerName,
     lastWord: game.lastWord,
@@ -80,6 +72,7 @@ export const restoreCharades = (roomId: string, stored?: StoredCharades | null):
   roomCharades.set(roomId, {
     drawerName: stored.drawerName,
     word: stored.word,
+    wordOptions: stored.wordOptions ?? [],
     status: stored.status,
     winnerName: stored.winnerName,
     lastWord: stored.lastWord,
@@ -107,6 +100,7 @@ const buildPayload = (game: CharadesRoomState, viewerName?: string): CharadesSta
   active: true,
   status: game.status,
   drawerName: game.drawerName,
+  wordOptions: game.status === 'choosing' && viewerName === game.drawerName ? game.wordOptions : undefined,
   word: viewerName && game.drawerName === viewerName ? (game.word ?? undefined) : undefined,
   winnerName: game.winnerName ?? undefined,
   lastWord: game.status === 'guessed' ? (game.lastWord ?? undefined) : undefined,
@@ -155,6 +149,7 @@ const startRound = async (room: Room): Promise<void> => {
   if (room.users.length < 2) {
     game.status = 'waiting';
     game.drawerName = null;
+    game.wordOptions = [];
     game.word = null;
     game.winnerName = null;
     await persistRoomEphemeral(room.id);
@@ -171,15 +166,15 @@ const startRound = async (room: Room): Promise<void> => {
   }
 
   const guessedCount = [...game.scores.values()].reduce((sum, score) => sum + score, 0);
-  const word = await pickCharadesWord(game.usedWords, guessedCount);
+  const options = await pickCharadesOptions(game.usedWords, guessedCount);
   game.drawerName = drawerName;
   game.previousDrawer = drawerName;
-  game.word = word;
-  game.status = 'playing';
+  game.word = null;
+  game.wordOptions = options;
+  game.status = 'choosing';
   game.winnerName = null;
   game.lastWord = null;
   game.round += 1;
-  game.usedWords = [...game.usedWords, word].slice(-80);
   clearBoard(room.id);
   await persistRoomEphemeral(room.id);
   await emitCharadesStateToRoom(room.id);
@@ -197,7 +192,8 @@ export const ensureCharadesPlaying = async (roomId: string): Promise<void> => {
     if (!room || !isCharadesPhase(room)) return;
     const game = getCharadesRoomState(roomId);
     if (game.status === 'guessed') return;
-    if (game.status === 'playing' && game.drawerName && game.word) {
+    if (game.drawerName && ((game.status === 'playing' && game.word)
+      || (game.status === 'choosing' && game.wordOptions.length > 0))) {
       if (!room.users.some((user) => user.name === game.drawerName)) {
         await startRound(room);
         return;
@@ -231,6 +227,21 @@ const scheduleNextRound = (roomId: string): void => {
     })();
   }, NEXT_ROUND_DELAY_MS);
   nextRoundTimers.set(roomId, timeout);
+};
+
+export const chooseCharadesWord = async (room: Room, userName: string, round: number, index: number): Promise<void> => {
+  if (!isCharadesPhase(room)) return;
+  const game = getCharadesRoomState(room.id);
+  if (game.status !== 'choosing' || game.drawerName !== userName || game.round !== round) return;
+  const word = game.wordOptions[index];
+  if (!word) return;
+
+  game.word = word;
+  game.wordOptions = [];
+  game.usedWords = [...game.usedWords, word].slice(-80);
+  game.status = 'playing';
+  await persistRoomEphemeral(room.id);
+  await emitCharadesStateToRoom(room.id);
 };
 
 export const revealCharadesWord = async (room: Room, userName: string): Promise<void> => {

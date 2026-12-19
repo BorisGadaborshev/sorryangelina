@@ -9,6 +9,10 @@ import {
   mafiaRoleLabel,
   mafiaRosterLine
 } from '../types';
+import Nightlight from '@mui/icons-material/NightlightRound';
+import Sun from '@mui/icons-material/WbSunnyRounded';
+import { MafiaChat, MafiaResults, MafiaRules } from './MafiaPanels';
+import './MafiaTable.css';
 import { RetroStore } from '../store/RetroStore';
 
 interface Props {
@@ -85,20 +89,21 @@ const MafiaView: React.FC<Props> = observer(({ store }) => {
   const phaseDetail = (() => {
     if (!game.active) return 'Подключаем инцидент…';
     if (phase === 'lobby') return 'Администратор запускает партию, когда в комнате минимум 4 человека. Роли придут только вам.';
+    if (me?.confirmed) return 'Выбор подтверждён. Ждём остальных игроков.';
     if (phase === 'night' && me?.canAct) return 'Выберите цель. Общий чат спит, напарники-саботажники видят выбор друг друга.';
     if (phase === 'night') return 'Ночь. Общий чат спит, утром будет стендап.';
-    if (phase === 'dawn') return 'Смотрим, пережил ли прод ночь.';
+    if (phase === 'dawn') return game.log.at(-1)?.text;
     if (phase === 'day') return 'Обсуждайте в чате, кто роняет прод. Потом команда голосует.';
     if (phase === 'vote' && me?.canAct) return 'Один голос. Большинство решает, ничья никого не откатывает.';
     if (phase === 'vote') return 'Ждём голоса тех, кто ещё в созвоне.';
-    if (phase === 'verdict') return 'Роль раскрывается только у того, кого откатили голосованием.';
+    if (phase === 'verdict') return game.log.at(-1)?.text;
     if (game.winner === 'developers') return 'Команда удержала прод.';
     return 'Саботажники дожали релиз.';
   })();
 
   return (
     <Box sx={{ minHeight: '100%', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', p: 2 }}>
-      <Paper elevation={3} sx={{ width: '100%', maxWidth: 860, p: { xs: 2.5, md: 3 }, borderRadius: 1 }}>
+      <Paper elevation={3} sx={{ width: '100%', maxWidth: 920, minWidth: 0, overflowWrap: 'anywhere', p: { xs: 1.5, md: 3 }, borderRadius: 1 }}>
         <Typography variant="overline" sx={{ letterSpacing: '0.14em', fontWeight: 800, color: 'text.secondary' }}>
           Инцидент
         </Typography>
@@ -133,9 +138,10 @@ const MafiaView: React.FC<Props> = observer(({ store }) => {
             <Typography variant="body2" sx={{ mb: 1 }}>{mafiaRosterLine(rosterCount)}</Typography>
             <Typography variant="body2" color="text.secondary">
               Ночью саботажники выбирают, кого выключить. Дежурный может откатить одного, аудитор смотрит чужой diff.
-              Утром роль заблокированного скрыта. Днём обсуждение в чате и голосование: кого откатили — того роль видна всем.
+              Утром роль выбывшего скрыта. Днём команда обсуждает подозреваемых и голосует.
               Разработчики побеждают, когда саботажников не осталось. Саботажники — когда их не меньше, чем остальных на связи.
             </Typography>
+            <MafiaRules settings={game.settings} change={store.isAdmin ? patch => store.socketService?.configureMafia(patch) : undefined} />
           </Box>
         )}
 
@@ -145,7 +151,7 @@ const MafiaView: React.FC<Props> = observer(({ store }) => {
           </Paper>
         )}
 
-        {me && (
+        {me && phase !== 'ended' && (
           <Paper
             variant="outlined"
             sx={{ p: 1.5, mb: 2, borderColor: ROLE_ACCENT[me.role], borderWidth: 2 }}
@@ -179,54 +185,53 @@ const MafiaView: React.FC<Props> = observer(({ store }) => {
           </Paper>
         )}
 
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
-          {game.players.map((player) => {
-            const isSelf = player.name === myName;
-            const isSelected = selected === player.name;
-            const canPick = Boolean(me?.canAct) && player.alive && (canTargetSelf || !isSelf);
-            const label = (
-              <Box sx={{ textAlign: 'left' }}>
-                <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                  {player.name}{isSelf ? ' · вы' : ''}{player.voted ? ' · голос есть' : ''}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  {player.role
-                    ? `${mafiaRoleLabel(player.role)}${player.alive ? '' : ` · ${absenceLabel(player)}`}`
-                    : absenceLabel(player)}
-                </Typography>
-              </Box>
-            );
-            const sx = {
-              justifyContent: 'flex-start',
-              textTransform: 'none',
-              flex: '1 1 200px',
-              opacity: player.alive ? 1 : 0.62,
-              borderColor: player.role ? ROLE_ACCENT[player.role] : 'divider',
-              borderWidth: 1,
-              borderStyle: 'solid',
-              borderRadius: 1,
-              px: 1.5,
-              py: 1
-            };
-            if (!canPick) {
+        <div className="mafia-stage" data-phase={phase}>
+          <div className={game.players.length <= 12 && game.players.length >= 4 ? 'mafia-table mafia-ring' : 'mafia-table'}>
+            <div className="mafia-center" key={phase}>
+              {phase === 'night' ? <Nightlight /> : <Sun />}
+              <strong>{remaining || (phase === 'ended' ? 'Итоги' : 'Лобби')}</strong>
+              {phase === 'vote'
+                ? `Голоса · ${game.players.filter(p => p.voted).length} из ${game.players.filter(p => p.alive).length}`
+                : game.round ? `Раунд ${game.round}` : `Игроков · ${rosterCount}`}
+            </div>
+            {game.players.map((player, index) => {
+              const self = player.name === myName;
+              const canPick = me?.canAct && player.alive && (canTargetSelf || !self);
+              const angle = index * 2 * Math.PI / game.players.length;
+              const allies = me?.teammatePicks.filter(pick => pick.target === player.name).map(pick => pick.name);
+              const status = player.role ? mafiaRoleLabel(player.role) : player.voted ? 'Голос принят' : absenceLabel(player);
               return (
-                <Box key={player.name} sx={{ ...sx, bgcolor: isSelected ? 'action.selected' : 'transparent' }}>
-                  {label}
-                </Box>
+                <button type="button" key={player.name} className="mafia-seat" disabled={!canPick}
+                  aria-pressed={selected === player.name} data-out={!player.alive}
+                  title={[player.name, status, ...(allies || [])].join(' · ')}
+                  style={{ left: `${50 + 40 * Math.sin(angle)}%`, top: `${50 - 39 * Math.cos(angle)}%` }}
+                  onClick={() => store.socketService?.pickMafia(player.name)}>
+                  <span className="mafia-avatar" aria-hidden style={{ background: `hsl(${index * 137}, 43%, 37%)` }}>
+                    {Array.from(player.name)[0]?.toUpperCase()}
+                  </span>
+                  <b>{player.name}{self && ' · вы'}</b>
+                  <small>{allies?.length ? `Цель · ${allies.join(', ')}` : status}</small>
+                </button>
               );
-            }
-            return (
-              <Button
-                key={player.name}
-                variant={isSelected ? 'contained' : 'outlined'}
-                onClick={() => store.socketService?.pickMafia(player.name)}
-                sx={sx}
-              >
-                {label}
-              </Button>
-            );
-          })}
-        </Box>
+            })}
+          </div>
+        </div>
+
+        {me?.canAct && (
+          <Box sx={{ mb: 2 }}>
+            <Button variant="contained" disabled={!selected}
+              onClick={() => selected && store.socketService?.pickMafia(selected, true)}>
+              {selected ? `Подтвердить выбор · ${selected}` : 'Выберите игрока'}
+            </Button>
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              Подтверждение закрепит выбор. По таймеру засчитывается и неподтверждённый выбор.
+            </Typography>
+          </Box>
+        )}
+        {me?.chat && me.teammates.length > 0 && (
+          <MafiaChat key={game.round} messages={me.chat} send={text => store.socketService?.chatMafia(text)} />
+        )}
+        {phase === 'ended' && <MafiaResults game={game} />}
 
         {store.isAdmin && (
           <Button
@@ -238,7 +243,7 @@ const MafiaView: React.FC<Props> = observer(({ store }) => {
           </Button>
         )}
 
-        {game.log.length > 0 && (
+        {phase !== 'ended' && game.log.length > 0 && (
           <Box sx={{ mt: 2.5 }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 0.75 }}>Журнал</Typography>
             {game.log.map((entry) => (

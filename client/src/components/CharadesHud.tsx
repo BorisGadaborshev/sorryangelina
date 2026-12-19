@@ -1,6 +1,6 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import { Box, Chip, IconButton, Paper, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Chip, IconButton, Paper, Tooltip, Typography } from '@mui/material';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { RetroStore } from '../store/RetroStore';
@@ -18,9 +18,32 @@ const CharadesHud: React.FC<Props> = observer(({ store, compact = false, layout 
   const isDrawer = Boolean(myName && game.drawerName === myName);
   const scores = game.scores.filter((entry) => entry.score > 0).slice(0, 6);
 
+  if (game.status === 'choosing' && isDrawer) {
+    return (
+      <Paper elevation={3} sx={{ p: 1.5, mx: 'auto', maxWidth: 560, borderRadius: 2, textAlign: 'center' }}>
+        <Typography variant="subtitle1" fontWeight={800}>Выбери слово для рисунка</Typography>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 1 }}>
+          {game.wordOptions?.map((word, index) => (
+            <Button
+              key={word}
+              variant="outlined"
+              sx={{ pointerEvents: 'auto', textTransform: 'none', minHeight: 44, overflowWrap: 'anywhere' }}
+              onClick={() => store.socketService?.chooseCharadesWord(game.round, index)}
+            >
+              {word}
+            </Button>
+          ))}
+        </Box>
+      </Paper>
+    );
+  }
+
   let title = 'Шарады';
   let detail = 'Ждём игроков. Нужно минимум двое.';
-  if (game.status === 'playing' && isDrawer) {
+  if (game.status === 'choosing') {
+    title = `${game.drawerName} выбирает слово`;
+    detail = 'Как только появится рисунок, пиши ответ в чате.';
+  } else if (game.status === 'playing' && isDrawer) {
     title = `Ты рисуешь: ${game.word || '…'}`;
     detail = 'Нарисуй или намекни в чате. Само слово писать нельзя.';
   } else if (game.status === 'playing' && game.drawerName) {

@@ -902,13 +902,14 @@ export interface CharadesScoreEntry {
   score: number;
 }
 
-export type CharadesRoundStatus = 'waiting' | 'playing' | 'guessed';
+export type CharadesRoundStatus = 'choosing' | 'waiting' | 'playing' | 'guessed';
 
 export interface CharadesState {
   active: boolean;
   status: CharadesRoundStatus;
   drawerName: string | null;
   word?: string;
+  wordOptions?: string[];
   winnerName?: string;
   lastWord?: string;
   round: number;

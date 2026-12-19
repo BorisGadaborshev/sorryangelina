@@ -1,5 +1,6 @@
+import type { StoredMafia } from '../realtime/mafia';
 import { pool } from '../config/database';
-import { Phase } from '../types';
+import { CharadesState, Phase } from '../types';
 import { logger } from '../utils/logger';
 
 export interface StoredTimer {
@@ -27,7 +28,8 @@ export interface StoredDiscussion {
 export interface StoredCharades {
   drawerName: string | null;
   word: string | null;
-  status: 'waiting' | 'playing' | 'guessed';
+  wordOptions?: string[];
+  status: CharadesState['status'];
   winnerName: string | null;
   lastWord: string | null;
   round: number;
@@ -40,23 +42,7 @@ export interface StoredWarmup {
   answers: Array<[string, string[]]>;
   resultsVisible: boolean;
   charades?: StoredCharades;
-  mafia?: {
-    phase: 'lobby' | 'night' | 'dawn' | 'day' | 'vote' | 'verdict' | 'ended';
-    round: number;
-    players: Array<{
-      name: string;
-      role: 'developer' | 'saboteur' | 'oncall' | 'auditor';
-      alive: boolean;
-      eliminatedBy?: 'night' | 'vote' | 'left';
-      auditLog: Array<{ name: string; saboteur: boolean; round: number }>;
-    }>;
-    log: Array<{ id: string; text: string }>;
-    nightPicks: Array<[string, string]>;
-    votes: Array<[string, string]>;
-    phaseEndsAt?: number;
-    winner?: 'developers' | 'saboteurs';
-    seq: number;
-  };
+  mafia?: StoredMafia;
 }
 
 export interface StoredRoomRuntime {

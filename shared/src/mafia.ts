@@ -9,6 +9,32 @@ export const MAFIA_PHASE_MS = {
   verdict: 8_000
 } as const;
 
+export interface MafiaSettings {
+  night: number;
+  day: number;
+  vote: number;
+  autoAdvance: boolean;
+  revealRole: boolean;
+}
+
+export const MAFIA_MODES: Record<string, MafiaSettings> = {
+  Быстрый: { night: 20, day: 60, vote: 20, autoAdvance: true, revealRole: true },
+  Классический: { night: 45, day: 120, vote: 40, autoAdvance: true, revealRole: true },
+  Хардкор: { night: 60, day: 180, vote: 45, autoAdvance: true, revealRole: false }
+};
+
+export interface MafiaMessage {
+  name: string;
+  text: string;
+}
+
+export interface MafiaAction {
+  name: string;
+  target?: string;
+  type: 'attack' | 'save' | 'audit' | 'vote';
+  success?: boolean;
+}
+
 export type MafiaRole = 'developer' | 'saboteur' | 'oncall' | 'auditor';
 export type MafiaPhase = 'lobby' | 'night' | 'dawn' | 'day' | 'vote' | 'verdict' | 'ended';
 export type MafiaWinner = 'developers' | 'saboteurs';
@@ -22,6 +48,8 @@ export interface MafiaAuditEntry {
 
 export interface MafiaLogEntry {
   id: string;
+  round?: number;
+  actions?: MafiaAction[];
   text: string;
 }
 
@@ -47,10 +75,13 @@ export interface MafiaPrivateState {
   nightTarget?: string;
   voteTarget?: string;
   canAct: boolean;
+  confirmed?: boolean;
+  chat?: MafiaMessage[];
 }
 
 export interface MafiaState {
   active: boolean;
+  settings: MafiaSettings;
   phase: MafiaPhase;
   round: number;
   phaseEndsAt?: number;
@@ -64,6 +95,7 @@ export interface MafiaState {
 
 export const EMPTY_MAFIA_STATE: MafiaState = {
   active: false,
+  settings: MAFIA_MODES.Быстрый,
   phase: 'lobby',
   round: 0,
   players: [],
@@ -245,7 +277,7 @@ export const resolveMafiaNight = (
   return { seats: next, log, winner: mafiaWinner(next) };
 };
 
-export const resolveMafiaVote = (seats: MafiaSeat[], votes: Record<string, string>): MafiaResolution => {
+export const resolveMafiaVote = (seats: MafiaSeat[], votes: Record<string, string>, revealRole = true): MafiaResolution => {
   const next = cloneSeats(seats);
   const picks = next.filter((seat) => seat.alive).map((seat) => votes[seat.name]);
   const targetName = majorityTarget(picks);
@@ -254,7 +286,8 @@ export const resolveMafiaVote = (seats: MafiaSeat[], votes: Record<string, strin
   if (victim) {
     victim.alive = false;
     victim.eliminatedBy = 'vote';
-    log = `${victim.name} откатили из релиза. Это ${mafiaRoleLabel(victim.role)}.`;
+    log = `${victim.name} откатили из релиза.`;
+    if (revealRole) log += ` Это ${mafiaRoleLabel(victim.role)}.`;
   }
   return { seats: next, log, winner: mafiaWinner(next) };
 };

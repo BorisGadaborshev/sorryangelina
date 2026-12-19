@@ -128,11 +128,23 @@ export const pickCharadesWord = async (usedWords: string[], guessedCount = 0): P
     const content = payload.choices?.[0]?.message?.content;
     const word = typeof content === 'string' ? parseWord(content) : null;
     if (word && !used.has(word.toLocaleLowerCase('ru-RU'))) return word;
-    if (word) return word;
   } catch (error) {
     logger.warn({ err: error }, 'charades word request failed, using fallback');
   } finally {
     clearTimeout(timeout);
   }
   return pickCharadesFallbackWord(usedWords, guessedCount);
+};
+
+export const pickCharadesOptions = async (usedWords: string[], guessedCount: number): Promise<string[]> => {
+  const options = [await pickCharadesWord(usedWords, guessedCount)];
+  const level = charadesDifficulty(guessedCount);
+  while (options.length < 3) {
+    const excluded = new Set(options.map(word => word.toLocaleLowerCase('ru-RU')));
+    const pool = unusedFrom(FALLBACK_BY_LEVEL[level], excluded);
+    const fresh = unusedFrom(pool, new Set(usedWords.map(word => word.toLocaleLowerCase('ru-RU'))));
+    const candidates = fresh.length ? fresh : pool;
+    options.push(candidates[Math.floor(Math.random() * candidates.length)]);
+  }
+  return options;
 };

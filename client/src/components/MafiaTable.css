@@ -1,0 +1,96 @@
+.mafia-stage {
+  container-type: inline-size;
+  margin: 16px 0;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at center, #e5fff3, #bce4dd);
+  color: #164e49;
+  transition: background-color .6s, color .6s;
+  overflow: hidden;
+}
+.mafia-stage[data-phase="night"] {
+  background: radial-gradient(circle, #ffffff8a 1px, transparent 1.4px) 6px 9px / 61px 71px,
+    radial-gradient(circle, #bbdaff88 1px, transparent 1.2px) 0 0 / 97px 83px,
+    radial-gradient(ellipse at center, #313d71, #0d1631);
+  color: #eef2ff;
+}
+.mafia-stage[data-phase="dawn"] { background: linear-gradient(#bacff5, #ffdeb1); color: #633c27; }
+.mafia-stage[data-phase="vote"], .mafia-stage[data-phase="verdict"] {
+  background: linear-gradient(150deg,#fce8c5,#ffd3bd);
+  color: #653719;
+}
+.mafia-table {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+}
+.mafia-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  grid-column: 1 / -1;
+  font-size: 14px;
+  padding: 10px 0;
+}
+.mafia-center strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.mafia-seat {
+  font: inherit;
+  color: #193b40;
+  background: #fffffff5;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 8px 4px;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  box-shadow: 0 4px 10px #102b4020;
+  transition: box-shadow .2s, background-color .2s;
+}
+.mafia-seat b, .mafia-seat small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.mafia-seat small { font-size: 11px; }
+.mafia-seat:enabled { cursor: pointer; border-color: #42b9ac; }
+.mafia-seat:enabled:hover, .mafia-seat:focus-visible { box-shadow: 0 0 0 3px #128277; }
+.mafia-seat[aria-pressed="true"] { background: #ffedb2; border-color: #e79f12; }
+.mafia-seat[data-out="true"] { opacity: .69; filter: grayscale(1); }
+.mafia-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: bold;
+  font-size: 14px;
+  color: white;
+}
+@container (min-width: 640px) {
+  .mafia-ring { display: block; position: relative; height: 490px; padding: 0; }
+  .mafia-ring:has(.mafia-seat:nth-of-type(11)) { height: 560px; }
+  .mafia-ring:has(.mafia-seat:nth-of-type(11)) .mafia-seat { width: 13.5%; }
+  .mafia-ring .mafia-center {
+    position: absolute;
+    inset: 14%;
+    border: 2px solid currentColor;
+    outline: 1px solid currentColor;
+    outline-offset: 6px;
+    border-radius: 50%;
+    background: #ffffff12;
+  }
+  .mafia-ring .mafia-seat {
+    position: absolute;
+    width: 17%;
+    transform: translate(-50%, -50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mafia-center svg { animation: mafia-rise .65s ease-out; }
+  @keyframes mafia-rise { from { opacity: 0; transform: translateY(8px); } }
+}

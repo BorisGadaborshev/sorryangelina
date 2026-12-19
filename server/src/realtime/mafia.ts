@@ -2,6 +2,12 @@ import {
   EMPTY_MAFIA_STATE,
   MAFIA_MIN_PLAYERS,
   MAFIA_PHASE_MS,
+  MAFIA_MODES,
+  MafiaAction,
+  MafiaMessage,
+  MafiaSettings,
+  MafiaPickPayload,
+  majorityTarget,
   MafiaLogEntry,
   MafiaPhase,
   MafiaPrivateState,
@@ -21,6 +27,9 @@ import { RoomService } from '../services/RoomService';
 import { io, persistRoomEphemeral } from './runtime';
 
 export interface StoredMafia {
+  settings?: MafiaSettings;
+  confirmed?: string[];
+  chat?: MafiaMessage[];
   phase: MafiaPhase;
   round: number;
   players: MafiaSeat[];
@@ -33,6 +42,9 @@ export interface StoredMafia {
 }
 
 interface MafiaRoomState {
+  settings: MafiaSettings;
+  confirmed: Set<string>;
+  chat: MafiaMessage[];
   phase: MafiaPhase;
   round: number;
   players: MafiaSeat[];
@@ -51,6 +63,9 @@ const tails = new Map<string, Promise<void>>();
 const PHASES = new Set<MafiaPhase>(['lobby', 'night', 'dawn', 'day', 'vote', 'verdict', 'ended']);
 
 const emptyGame = (): MafiaRoomState => ({
+  settings: MAFIA_MODES.Быстрый,
+  confirmed: new Set(),
+  chat: [],
   phase: 'lobby',
   round: 0,
   players: [],
@@ -68,25 +83,28 @@ const getGame = (roomId: string): MafiaRoomState => {
   return created;
 };
 
-const phaseMs = (phase: MafiaPhase): number | undefined => {
+const phaseMs = (phase: MafiaPhase, settings: MafiaSettings): number | undefined => {
   if (phase === 'lobby' || phase === 'ended') return undefined;
+  if (phase === 'night' || phase === 'day' || phase === 'vote') return settings[phase] * 1000;
   return MAFIA_PHASE_MS[phase];
 };
 
-const pushLog = (game: MafiaRoomState, text: string): void => {
+const pushLog = (game: MafiaRoomState, text: string, actions?: MafiaAction[]): void => {
   game.seq += 1;
-  game.log = [...game.log, { id: String(game.seq), text }].slice(-40);
+  game.log = [...game.log, { id: String(game.seq), text, round: game.round, actions }];
 };
 
 const enterPhase = (game: MafiaRoomState, phase: MafiaPhase): void => {
   game.phase = phase;
-  const duration = phaseMs(phase);
+  game.confirmed.clear();
+  game.chat = [];
+  const duration = phaseMs(phase, game.settings);
   game.phaseEndsAt = duration ? Date.now() + duration : undefined;
 };
 
 const finishGame = (game: MafiaRoomState, winner: MafiaWinner): void => {
   game.winner = winner;
-  game.phase = 'ended';
+  enterPhase(game, 'ended');
   game.phaseEndsAt = undefined;
   pushLog(game, mafiaWinnerLine(winner));
 };
@@ -109,6 +127,9 @@ const withLock = async <T>(roomId: string, task: () => Promise<T>): Promise<T> =
 const isLive = (room: Room): boolean =>
   room.phase === 'warmup' && isMafiaWarmup(room.warmupQuestions);
 
+const canChat = (game: MafiaRoomState, seat?: MafiaSeat): boolean =>
+  game.phase === 'night' && Boolean(seat?.alive && seat.role === 'saboteur');
+
 const build = (game: MafiaRoomState, room: Room, viewerName?: string): MafiaState => {
   const seated = game.phase !== 'lobby';
   const players: MafiaPublicPlayer[] = seated
@@ -116,7 +137,7 @@ const build = (game: MafiaRoomState, room: Room, viewerName?: string): MafiaStat
       name: seat.name,
       alive: seat.alive,
       eliminatedBy: seat.eliminatedBy,
-      role: game.phase === 'ended' || seat.eliminatedBy === 'vote' ? seat.role : undefined,
+      role: game.phase === 'ended' || (game.settings.revealRole && seat.eliminatedBy === 'vote') ? seat.role : undefined,
       voted: game.phase === 'vote' ? game.votes.has(seat.name) : undefined
     }))
     : room.users.map((user) => ({ name: user.name, alive: true }));
@@ -139,7 +160,9 @@ const build = (game: MafiaRoomState, room: Room, viewerName?: string): MafiaStat
       auditLog: seat.role === 'auditor' ? seat.auditLog : [],
       nightTarget: game.phase === 'night' ? game.nightPicks.get(seat.name) : undefined,
       voteTarget: game.phase === 'vote' ? game.votes.get(seat.name) : undefined,
-      canAct: seat.alive && (
+      confirmed: game.confirmed.has(seat.name),
+      chat: canChat(game, seat) ? game.chat : undefined,
+      canAct: seat.alive && !game.confirmed.has(seat.name) && (
         (game.phase === 'night' && seat.role !== 'developer')
         || game.phase === 'vote'
       )
@@ -148,11 +171,12 @@ const build = (game: MafiaRoomState, room: Room, viewerName?: string): MafiaStat
 
   return {
     active: true,
+    settings: game.settings,
     phase: game.phase,
     round: game.round,
     phaseEndsAt: game.phaseEndsAt,
     players,
-    log: game.log,
+    log: game.phase === 'ended' ? game.log : game.log.slice(-40).map(({ id, text }) => ({ id, text })),
     winner: game.winner,
     watching: Boolean(viewerName && seated && !seat),
     minPlayers: MAFIA_MIN_PLAYERS,
@@ -171,6 +195,9 @@ export const serializeMafia = (roomId: string): StoredMafia | undefined => {
   return {
     phase: game.phase,
     round: game.round,
+    settings: game.settings,
+    confirmed: [...game.confirmed],
+    chat: game.chat,
     players: game.players,
     log: game.log,
     nightPicks: Array.from(game.nightPicks.entries()),
@@ -184,6 +211,9 @@ export const serializeMafia = (roomId: string): StoredMafia | undefined => {
 export const restoreMafia = (roomId: string, stored?: StoredMafia | null): void => {
   if (!stored || games.has(roomId) || !PHASES.has(stored.phase)) return;
   games.set(roomId, {
+    settings: stored.settings ?? MAFIA_MODES.Классический,
+    confirmed: new Set(stored.confirmed ?? []),
+    chat: stored.chat ?? [],
     phase: stored.phase,
     round: stored.round || 0,
     players: Array.isArray(stored.players) ? stored.players : [],
@@ -244,12 +274,31 @@ const commit = async (roomId: string): Promise<void> => {
   await emitMafiaStateToRoom(roomId);
 };
 
+const actors = (game: MafiaRoomState) => game.players.filter(player =>
+  player.alive && (game.phase === 'vote' || (game.phase === 'night' && player.role !== 'developer'))
+);
+
+const actionsForHistory = (game: MafiaRoomState): MafiaAction[] => {
+  const active = actors(game);
+  const attack = majorityTarget(active.filter(p => p.role === 'saboteur').map(p => game.nightPicks.get(p.name)));
+  return active.map(({ name, role }) => {
+    if (game.phase === 'vote') return { type: 'vote', name, target: game.votes.get(name) };
+    const target = game.nightPicks.get(name);
+    if (role === 'oncall') return { type: 'save', name, target, success: target === attack };
+    if (role === 'auditor') {
+      return { type: 'audit', name, target, success: game.players.some(p => p.name === target && p.role === 'saboteur') };
+    }
+    return { type: 'attack', name, target };
+  });
+};
+
 const applyAdvance = async (game: MafiaRoomState): Promise<void> => {
   if (game.phase === 'night') {
+    const actions = actionsForHistory(game);
     const resolved = resolveMafiaNight(game.players, Object.fromEntries(game.nightPicks), game.round);
     game.players = resolved.seats;
     game.nightPicks = new Map();
-    pushLog(game, resolved.log);
+    pushLog(game, resolved.log, actions);
     if (resolved.winner) finishGame(game, resolved.winner);
     else enterPhase(game, 'dawn');
     return;
@@ -264,10 +313,11 @@ const applyAdvance = async (game: MafiaRoomState): Promise<void> => {
     return;
   }
   if (game.phase === 'vote') {
-    const resolved = resolveMafiaVote(game.players, Object.fromEntries(game.votes));
+    const actions = actionsForHistory(game);
+    const resolved = resolveMafiaVote(game.players, Object.fromEntries(game.votes), game.settings.revealRole);
     game.players = resolved.seats;
     game.votes = new Map();
-    pushLog(game, resolved.log);
+    pushLog(game, resolved.log, actions);
     if (resolved.winner) finishGame(game, resolved.winner);
     else enterPhase(game, 'verdict');
     return;
@@ -309,10 +359,11 @@ export const ensureMafia = async (roomId: string): Promise<void> => {
   });
 };
 
-export const hostAdvanceMafia = async (room: Room): Promise<string | null> => {
+export const hostAdvanceMafia = async (room: Room, expected: { phase: MafiaPhase; deadline?: number }): Promise<string | null> => {
   if (!isLive(room)) return 'Инцидент доступен только в разминке';
   return withLock(room.id, async () => {
     const game = getGame(room.id);
+    if (game.phase !== expected.phase || game.phaseEndsAt !== expected.deadline) return 'Этап уже изменился';
     if (game.phase === 'lobby') {
       const seats = assignMafiaRoles(room.users.map((user) => user.name));
       if (seats.length < MAFIA_MIN_PLAYERS) {
@@ -331,7 +382,7 @@ export const hostAdvanceMafia = async (room: Room): Promise<string | null> => {
       return null;
     }
     if (game.phase === 'ended') {
-      games.set(room.id, emptyGame());
+      games.set(room.id, { ...emptyGame(), settings: game.settings });
       await commit(room.id);
       return null;
     }
@@ -341,13 +392,42 @@ export const hostAdvanceMafia = async (room: Room): Promise<string | null> => {
   });
 };
 
-export const pickMafia = async (room: Room, userName: string, target: string): Promise<boolean> => {
+export const configureMafia = async (room: Room, patch: Partial<MafiaSettings>) => withLock(room.id, async () => {
+  const game = getGame(room.id);
+  if (!isLive(room) || game.phase !== 'lobby') return false;
+  game.settings = { ...game.settings, ...patch };
+  await commit(room.id);
+  return true;
+});
+
+const currentDeadline = (game: MafiaRoomState, deadline: number) =>
+  game.phaseEndsAt === deadline && deadline > Date.now();
+
+export const chatMafia = async (room: Room, name: string, text: string, deadline: number) =>
+  withLock(room.id, async () => {
+    const game = games.get(room.id);
+    if (!isLive(room) || !game || !currentDeadline(game, deadline)
+      || !canChat(game, game.players.find(player => player.name === name))) return false;
+    game.chat = [...game.chat, { name, text }].slice(-60);
+    await commit(room.id);
+    return true;
+  });
+
+const advanceIfReady = async (game: MafiaRoomState) => {
+  if (!game.settings.autoAdvance) return;
+  const active = actors(game);
+  if (active.length && active.every(player => game.confirmed.has(player.name))) await applyAdvance(game);
+};
+
+export const pickMafia = async (room: Room, userName: string, { target, deadline, confirm }: MafiaPickPayload): Promise<boolean> => {
   if (!isLive(room)) return false;
   const normalized = target.trim();
   if (!normalized) return false;
   return withLock(room.id, async () => {
     const game = games.get(room.id);
-    if (!game) return false;
+    if (!game || !currentDeadline(game, deadline) || game.confirmed.has(userName)) return false;
+    const picks = game.phase === 'night' ? game.nightPicks : game.votes;
+    if (confirm && picks.get(userName) !== normalized) return false;
     const seat = game.players.find((player) => player.name === userName);
     const targetSeat = game.players.find((player) => player.name === normalized);
     if (!seat?.alive || !targetSeat?.alive) return false;
@@ -360,6 +440,10 @@ export const pickMafia = async (room: Room, userName: string, target: string): P
       game.votes.set(userName, normalized);
     } else {
       return false;
+    }
+    if (confirm) {
+      game.confirmed.add(userName);
+      await advanceIfReady(game);
     }
     await commit(room.id);
     return true;
@@ -381,17 +465,19 @@ export const noteMafiaPlayerLeft = async (room: Room, userName: string): Promise
     }
     seat.alive = false;
     seat.eliminatedBy = 'left';
+    game.confirmed.delete(userName);
     game.nightPicks.delete(userName);
     game.votes.delete(userName);
     for (const [actor, picked] of game.nightPicks) {
-      if (picked === userName) game.nightPicks.delete(actor);
+      if (picked === userName) { game.nightPicks.delete(actor); game.confirmed.delete(actor); }
     }
     for (const [voter, picked] of game.votes) {
-      if (picked === userName) game.votes.delete(voter);
+      if (picked === userName) { game.votes.delete(voter); game.confirmed.delete(voter); }
     }
     pushLog(game, `${userName} вышел из созвона.`);
     const winner = mafiaWinner(game.players);
     if (winner) finishGame(game, winner);
+    else await advanceIfReady(game);
     await commit(room.id);
   });
 };

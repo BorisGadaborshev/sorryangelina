@@ -1,7 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import { isPhaseTimerDuration, type ClientToServerEvents, type ServerToClientEvents } from '@sorryangelina/shared';
 import { RetroStore } from '../store/RetroStore';
-import { Room, RoomState, User, Card, CardComment, CardReaction, CardTask, FacilitatorAnnouncement, DiscussionBurst, DiscussionHand, DiscussionNavigationState, Phase, PhaseTimerState, ChatMessage, Mood, RetroRatingState, WarmupState, CharadesState, MafiaState, RoomFeatures, SprintVipState, ArkanoidScoreEntry, CatRunScoreEntry, WhiteboardStroke, CreateRoomOptions, ColumnColorId } from '../types';
+import { Room, RoomState, User, Card, CardComment, CardReaction, CardTask, FacilitatorAnnouncement, DiscussionBurst, DiscussionHand, DiscussionNavigationState, Phase, PhaseTimerState, ChatMessage, Mood, RetroRatingState, WarmupState, CharadesState, MafiaSettings, MafiaState, RoomFeatures, SprintVipState, ArkanoidScoreEntry, CatRunScoreEntry, WhiteboardStroke, CreateRoomOptions, ColumnColorId } from '../types';
 import { getApiBase } from '../utils/apiBase';
 import { log } from '../utils/logger';
 import { classifyServerError, mapServerError, SessionError } from '../utils/errors';
@@ -762,17 +762,32 @@ export class SocketService {
     this.socket.emit('send-chat-message', { text });
   }
 
+  chooseCharadesWord(round: number, index: number): void {
+    this.socket.emit('choose-charades-word', { round, index });
+  }
+
   revealCharadesWord(): void {
     this.socket.emit('reveal-charades-word');
   }
 
-  pickMafia(target: string): void {
-    this.socket.emit('mafia-pick', { target });
+  configureMafia(settings: Partial<MafiaSettings>): void {
+    if (this.store.isAdmin) this.socket.emit('mafia-settings', settings);
+  }
+
+  chatMafia(text: string): void {
+    const deadline = this.store.mafia.phaseEndsAt;
+    if (deadline) this.socket.emit('mafia-chat', { text, deadline });
+  }
+
+  pickMafia(target: string, confirm = false): void {
+    const deadline = this.store.mafia.phaseEndsAt;
+    if (deadline) this.socket.emit('mafia-pick', { target, confirm, deadline });
   }
 
   advanceMafia(): void {
     if (!this.store.isAdmin) return;
-    this.socket.emit('mafia-advance');
+    const { phase, phaseEndsAt } = this.store.mafia;
+    this.socket.emit('mafia-advance', { phase, deadline: phaseEndsAt });
   }
 
   setUserMood(mood: Mood): void {

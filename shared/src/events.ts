@@ -25,7 +25,7 @@ import type {
   User,
   WhiteboardStroke
 } from './domain';
-import type { MafiaState } from './mafia';
+import type { MafiaSettings, MafiaState } from './mafia';
 
 export type VoteChoice = 'like' | 'dislike';
 
@@ -187,6 +187,8 @@ export interface ChatPayload {
 }
 
 export interface MafiaPickPayload {
+  deadline: number;
+  confirm?: boolean;
   target: string;
 }
 
@@ -241,9 +243,12 @@ export interface ClientToServerEvents {
   'cat-run-score': (payload: CatRunScorePayload) => void;
   'set-user-mood': (payload: MoodPayload) => void;
   'send-chat-message': (payload: ChatPayload) => void;
+  'choose-charades-word': (payload: { round: number; index: number }) => void;
   'reveal-charades-word': (payload?: EmptyPayload) => void;
   'mafia-pick': (payload: MafiaPickPayload) => void;
-  'mafia-advance': (payload?: EmptyPayload) => void;
+  'mafia-chat': (payload: { text: string; deadline: number }) => void;
+  'mafia-settings': (payload: Partial<MafiaSettings>) => void;
+  'mafia-advance': (payload: { phase: MafiaState['phase']; deadline?: number }) => void;
   'whiteboard-stroke': (payload: WhiteboardStroke) => void;
   'clear-whiteboard': (payload?: EmptyPayload) => void;
   'set-room-background': (payload: BackgroundPayload) => void;

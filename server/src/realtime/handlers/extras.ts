@@ -9,7 +9,7 @@ import { ContentModerationError } from '../../services/ContentModeration';
 import { logger } from '../../utils/logger';
 import { isRoomAdmin, moderateRoomText } from '../access';
 import { ChatMessage } from '../../types';
-import { canDrawCharadesStroke, revealCharadesWord, roomAllowsCharadesChat, roomAllowsCharadesDraw, tryCharadesGuess } from '../charades';
+import { canDrawCharadesStroke, chooseCharadesWord, revealCharadesWord, roomAllowsCharadesChat, roomAllowsCharadesDraw, tryCharadesGuess } from '../charades';
 import { isMafiaNight, noteMafiaPlayerLeft } from '../mafia';
 import {
   appendChatMessage,
@@ -160,6 +160,13 @@ export function registerExtrasHandlers(socket: Socket, session: RealtimeSession)
     await tryCharadesGuess(room, session.currentUser.name, message.text);
   });
 
+
+  on(socket, 'choose-charades-word', async ({ round, index }) => {
+    const user = session.currentUser;
+    if (!user?.roomId) return;
+    const room = await RoomService.getRoom(user.roomId);
+    if (room) await chooseCharadesWord(room, user.name, round, index);
+  });
 
   on(socket, 'reveal-charades-word', async () => {
     if (!session.currentUser?.roomId) return;
